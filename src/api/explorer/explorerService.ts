@@ -17,7 +17,7 @@ import JSONBig from "json-bigint";
 import { ErgoTx } from "@/types/connector";
 import { asDict } from "@/utils/serializer";
 import { isZero } from "@/utils/bigNumbers";
-import { ERG_DECIMALS, ERG_TOKEN_ID, MAINNET } from "@/constants/ergo";
+import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
 import { AssetStandard } from "@/types/internal";
 import { parseEIP4Asset } from "./eip4Parser";
 import { IAssetInfo } from "@/types/database";
@@ -236,7 +236,7 @@ class ExplorerService {
           retries: 5,
           shouldResetTimeout: true,
           retryDelay: axiosRetry.exponentialDelay,
-          retryCondition: (error) => {
+          retryCondition: (error: any) => {
             const data = error.response?.data as any;
             return !data || data.status === 404;
           }

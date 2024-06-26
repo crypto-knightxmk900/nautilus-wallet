@@ -2,19 +2,22 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useVuelidate } from "@vuelidate/core";
 import { helpers, requiredUnless } from "@vuelidate/validators";
+import { useEventListener } from "@vueuse/core";
 import { queue } from "@/rpc/uiRpcHandlers";
 import { error, InternalRequest, success } from "@/rpc/protocol";
 import store from "@/store";
-import { ProverStateType, SignEip28MessageCommand, WalletType } from "@/types/internal";
+import { ProverStateType, WalletType } from "@/types/internal";
 import { ACTIONS } from "@/constants/store";
 import { PasswordError } from "@/common/errors";
 import { connectedDAppsDbService } from "@/database/connectedDAppsDbService";
 import { APIErrorCode, SignErrorCode } from "@/types/connector";
 import { AsyncRequest } from "@/rpc/asyncRequestQueue";
-import { AuthArgs } from "@/types/d.ts/webext-rpc";
+import type { SignDataArgs } from "@/types/d.ts/webext-rpc";
 import SignStateModal from "@/components/SignStateModal.vue";
+import DappPlateHeader from "@/components/DappPlateHeader.vue";
+import { signAuthMessage } from "@/chains/ergo/dataSigning";
 
-const request = ref<AsyncRequest<AuthArgs>>();
+const request = ref<AsyncRequest<SignDataArgs>>();
 const password = ref("");
 const errorMessage = ref("");
 const walletId = ref(0);
@@ -23,11 +26,12 @@ const isReadonly = computed(() => store.state.currentWallet.type === WalletType.
 const isLedger = computed(() => store.state.currentWallet.type === WalletType.Ledger);
 const signState = computed(() => (errorMessage.value ? ProverStateType.error : undefined));
 
+const removeEventListener = useEventListener(window, "beforeunload", refuse);
 const $v = useVuelidate(
   {
     password: {
       required: helpers.withMessage(
-        "A spending password is required for transaction signing.",
+        "A spending password is required for data signing.",
         requiredUnless(isLedger.value)
       )
     }
@@ -48,7 +52,6 @@ onMounted(async () => {
   }
 
   walletId.value = connection.walletId;
-  window.addEventListener("beforeunload", refuse);
 });
 
 watch(
@@ -73,13 +76,12 @@ async function authenticate() {
   if (!(await $v.value.$validate())) return;
 
   try {
-    const result = await store.dispatch(ACTIONS.SIGN_EIP28_MESSAGE, {
-      address: request.value.data.address,
-      message: request.value.data.message,
-      origin: request.value.origin,
+    const messageData = { message: request.value.data.message, origin: request.value.origin };
+    const result = await signAuthMessage(messageData, {
       walletId: walletId.value,
-      password: password.value
-    } as SignEip28MessageCommand);
+      password: password.value,
+      addresses: [request.value.data.address]
+    });
 
     if (!request.value) return proverError("Prover returned undefined.");
     request.value.resolve(success(result));
@@ -93,10 +95,6 @@ async function authenticate() {
       request.value.resolve(proverError(typeof e === "string" ? e : (e as Error).message));
     }
   }
-}
-
-function removeEventListener() {
-  window.removeEventListener("beforeunload", refuse);
 }
 
 function proverError(message: string) {
@@ -116,23 +114,27 @@ function refuse() {
 </script>
 
 <template>
-  <div class="flex flex-col h-full text-sm gap-4 pt-2">
-    <h1 class="text-xl m-auto text-center pb-8">Authentication</h1>
+  <div class="flex flex-col h-full text-sm gap-2 pt-2">
+    <dapp-plate-header :favicon="request?.favicon" :origin="request?.origin">
+      requests a proof that the selected address belongs to you
+    </dapp-plate-header>
 
-    <dapp-plate :favicon="request?.favicon" :origin="request?.origin" />
-    <p class="text-center">
-      <span class="font-semibold">{{ request?.origin }}</span> wants to make sure the following
-      address belongs to you.
-    </p>
-    <div
-      class="text-left font-mono border-1 px-3 py-2 text-sm break-all rounded bg-gray-100 border-gray-300"
-    >
-      {{ request?.data.address }}
+    <div class="flex-grow"></div>
+
+    <div class="flex shadow-sm flex-col border rounded">
+      <div class="border-b-1 px-3 py-2 font-semibold rounded rounded-b-none">
+        <div class="flex w-full">Selected address</div>
+      </div>
+      <div
+        class="block bg-gray-700 rounded-b py-2 px-2 break-all max-h-64 overflow-y-auto font-mono text-white"
+      >
+        {{ request?.data.address }}
+      </div>
     </div>
 
     <div class="flex-grow"></div>
 
-    <p v-if="isReadonly || isLedger" class="text-sm text-center">
+    <p v-if="isReadonly || isLedger" class="text-sm text-center space-x-2">
       <vue-feather type="alert-triangle" class="text-yellow-500 align-middle" size="20" />
       <span class="align-middle">This wallet cannot sign messages.</span>
     </p>

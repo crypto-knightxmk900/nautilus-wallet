@@ -13,9 +13,10 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 
-const opened = ref(true);
 const props = defineProps<{ address: StateAddress }>();
 const emit = defineEmits(["close"]);
+
+const opened = ref(true);
 
 function handleOpenUpdates(open: boolean) {
   if (!open) emit("close");

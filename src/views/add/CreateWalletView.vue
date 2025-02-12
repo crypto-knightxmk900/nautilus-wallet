@@ -116,12 +116,6 @@ const steps: Step[] = [
     icon: KeyRoundIcon,
     enabled: computed(() => !v$.value.$invalid)
   }
-  // {
-  //   step: 3,
-  //   title: "Done",
-  //   icon: CheckIcon,
-  //   enabled: ref(true)
-  // }
 ];
 </script>
 
@@ -143,7 +137,7 @@ const steps: Step[] = [
           />
         </FormField>
 
-        <Separator class="my-4" />
+        <Separator class="my-2" />
 
         <FormField :validation="v$.password">
           <Label for="password">Spending password</Label>
@@ -166,6 +160,7 @@ const steps: Step[] = [
           />
         </FormField>
       </template>
+
       <template v-else-if="step === 2">
         <Tabs v-model="strength" class="flex w-full items-center gap-0">
           <TabsList class="flex">
